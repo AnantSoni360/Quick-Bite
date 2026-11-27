@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { restaurantService } from '../services/api';
 import {
   Search,
   Filter,
@@ -17,11 +18,35 @@ export const RestaurantListPage = () => {
 
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [selectedCuisine, setSelectedCuisine] = useState(initialCategory ? 'All' : 'All');
-  const [sortBy, setSortBy] = useState('rating'); // 'rating', 'deliveryTime', 'priceAsc', 'priceDesc'
+  const [sortBy, setSortBy] = useState('rating');
   const [vegOnly, setVegOnly] = useState(false);
+  const [restaurants, setRestaurants] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Seeded list of diverse restaurants
-  const allRestaurants = [
+  // Fetch live restaurants from API with fallback
+  useEffect(() => {
+    let isMounted = true;
+    const fetchRestaurants = async () => {
+      try {
+        const res = await restaurantService.getAll();
+        if (isMounted && res.data && res.data.restaurants && res.data.restaurants.length > 0) {
+          setRestaurants(res.data.restaurants);
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        // Fallback to seeded demo restaurants
+      }
+      if (isMounted) {
+        setRestaurants(defaultRestaurants);
+        setLoading(false);
+      }
+    };
+    fetchRestaurants();
+    return () => { isMounted = false; };
+  }, []);
+
+  const defaultRestaurants = [
     {
       _id: 'rest_1',
       name: 'Spice Symphony Kitchen',
@@ -105,7 +130,7 @@ export const RestaurantListPage = () => {
   const cuisines = ['All', 'Biryani', 'Pizza', 'Burgers', 'North Indian', 'Chinese', 'Healthy'];
 
   const filteredRestaurants = useMemo(() => {
-    return allRestaurants.filter((r) => {
+    return restaurants.filter((r) => {
       // Search match
       const matchesSearch =
         r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

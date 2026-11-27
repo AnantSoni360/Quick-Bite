@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { adminService } from '../services/api';
 import {
   ShoppingBag,
   DollarSign,
@@ -26,11 +27,61 @@ import {
 } from 'recharts';
 
 export const AdminDashboard = () => {
+  const [dashboardData, setDashboardData] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchStats = async () => {
+      try {
+        const res = await adminService.getDashboard();
+        if (isMounted && res.data && res.data.stats) {
+          setDashboardData(res.data);
+        }
+      } catch (err) {
+        // Fallback to default
+      }
+    };
+    fetchStats();
+    return () => { isMounted = false; };
+  }, []);
+
   const stats = [
-    { label: 'Total Revenue', value: '₹1,84,920', change: '+18.4%', isUp: true, icon: DollarSign, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
-    { label: 'Total Orders', value: '1,429', change: '+12.1%', isUp: true, icon: ShoppingBag, color: 'text-brand-400', bg: 'bg-brand-500/10' },
-    { label: 'Active Customers', value: '3,842', change: '+8.7%', isUp: true, icon: Users, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-    { label: 'Partner Restaurants', value: '38', change: '+4 this mo', isUp: true, icon: Store, color: 'text-purple-400', bg: 'bg-purple-500/10' },
+    {
+      label: 'Total Revenue',
+      value: dashboardData?.stats ? `₹${dashboardData.stats.totalRevenue.toLocaleString()}` : '₹1,84,920',
+      change: '+18.4%',
+      isUp: true,
+      icon: DollarSign,
+      color: 'text-emerald-400',
+      bg: 'bg-emerald-500/10'
+    },
+    {
+      label: 'Total Orders',
+      value: dashboardData?.stats ? dashboardData.stats.totalOrders.toString() : '1,429',
+      change: '+12.1%',
+      isUp: true,
+      icon: ShoppingBag,
+      color: 'text-brand-400',
+      bg: 'bg-brand-500/10'
+    },
+    {
+      label: 'Active Customers',
+      value: dashboardData?.stats ? dashboardData.stats.totalCustomers.toString() : '3,842',
+      change: '+8.7%',
+      isUp: true,
+      icon: Users,
+      color: 'text-blue-400',
+      bg: 'bg-blue-500/10'
+    },
+    {
+      label: 'Partner Restaurants',
+      value: dashboardData?.stats ? dashboardData.stats.totalRestaurants.toString() : '38',
+      change: '+4 this mo',
+      isUp: true,
+      icon: Store,
+      color: 'text-purple-400',
+      bg: 'bg-purple-500/10'
+    },
   ];
 
   const salesData = [

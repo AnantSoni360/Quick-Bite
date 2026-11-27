@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { restaurantService } from '../services/api';
 import {
   Star,
   Clock,
@@ -19,9 +20,40 @@ export const RestaurantDetailPage = () => {
   const { items, addToCart, updateQuantity } = useCart();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchFood, setSearchFood] = useState('');
+  const [restaurant, setRestaurant] = useState(null);
+  const [foodItems, setFoodItems] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Sample seeded restaurant detail
-  const restaurant = {
+  useEffect(() => {
+    let isMounted = true;
+    const fetchDetail = async () => {
+      try {
+        const res = await restaurantService.getById(id);
+        if (isMounted && res.data && res.data.restaurant) {
+          setRestaurant(res.data.restaurant);
+          if (res.data.foods && res.data.foods.length > 0) {
+            setFoodItems(res.data.foods);
+          } else {
+            setFoodItems(defaultFoodItems);
+          }
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        // Fallback to default
+      }
+      if (isMounted) {
+        setRestaurant(defaultRestaurant);
+        setFoodItems(defaultFoodItems);
+        setLoading(false);
+      }
+    };
+    fetchDetail();
+    return () => { isMounted = false; };
+  }, [id]);
+
+  // Sample seeded restaurant detail fallback
+  const defaultRestaurant = {
     _id: id || 'rest_1',
     name: 'Spice Symphony Kitchen',
     cuisine: ['Biryani', 'Mughlai', 'North Indian', 'Tandoor'],
@@ -36,7 +68,7 @@ export const RestaurantDetailPage = () => {
 
   const categories = ['All', 'Bestsellers', 'Biryani Specials', 'Tandoori Starters', 'Curries & Breads', 'Beverages'];
 
-  const foodItems = [
+  const defaultFoodItems = [
     {
       _id: 'food_1',
       name: 'Special Dum Hyderabadi Mutton Biryani',
@@ -133,6 +165,15 @@ export const RestaurantDetailPage = () => {
       f.description.toLowerCase().includes(searchFood.toLowerCase());
     return matchesCat && matchesSearch;
   });
+
+  if (!restaurant) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-16 text-center">
+        <div className="w-12 h-12 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-xs font-bold text-slate-500">Loading QuickBite Restaurant Menu...</p>
+      </div>
+    );
+  }
 
   const getItemQuantity = (foodId) => {
     const item = items.find((i) => i.foodId === foodId);
