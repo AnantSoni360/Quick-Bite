@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 const logger = require('./logger');
 
+// Disable long buffering when MongoDB is offline
+mongoose.set('bufferCommands', false);
+
 let isConnected = false;
 
 const connectDB = async (retryCount = 5, delay = 3000) => {
