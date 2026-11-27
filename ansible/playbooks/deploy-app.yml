@@ -1,0 +1,71 @@
+---
+# ==============================================================================
+# Ansible Playbook: Automated QuickBite Cloud-Native Application Deployment
+# Target: Production Linux Host
+# Fulfills ENSP461 Phase 5: Application Deployment
+# ==============================================================================
+- name: Deploy QuickBite Food Delivery Application
+  hosts: quickbite_servers
+  become: yes
+  vars:
+    app_dir: "/opt/quickbite"
+    node_env: "production"
+    enable_offers: "true"
+    git_repo_url: "https://github.com/quickbite-org/quickbite.git"
+    git_branch: "main"
+
+  tasks:
+    - name: 1. Deploy production .env configuration file
+      copy:
+        dest: "{{ app_dir }}/.env"
+        content: |
+          PORT=5000
+          NODE_ENV={{ node_env }}
+          MONGO_URI=mongodb://mongodb:27017/quickbite
+          JWT_SECRET=quickbite_super_secret_jwt_key_devops_2026
+          JWT_EXPIRE=7d
+          CORS_ORIGIN=*
+          ENABLE_OFFERS={{ enable_offers }}
+          LOG_LEVEL=info
+        mode: '0600'
+
+    - name: 2. Deploy or restart QuickBite multi-container stack via Docker Compose
+      command: docker compose -f {{ app_dir }}/docker-compose.yml up -d --remove-orphans
+      register: compose_result
+      changed_when: "'Started' in compose_result.stdout or 'Creating' in compose_result.stdout or 'Recreate' in compose_result.stdout"
+
+    - name: 3. Wait for MongoDB database readiness probe
+      command: docker exec quickbite-mongodb mongosh --eval "db.runCommand({ ping: 1 })"
+      register: mongo_check
+      until: "'ok' in mongo_check.stdout"
+      retries: 10
+      delay: 3
+      changed_when: false
+
+    - name: 4. Verify QuickBite Backend Liveness probe (/health)
+      uri:
+        url: "http://localhost:5000/health"
+        method: GET
+        status_code: 200
+      register: health_check
+      until: health_check.status == 200
+      retries: 6
+      delay: 5
+
+    - name: 5. Verify QuickBite Frontend HTTP Availability
+      uri:
+        url: "http://localhost:3000"
+        method: GET
+        status_code: 200
+      register: frontend_check
+      until: frontend_check.status == 200
+      retries: 5
+      delay: 3
+
+    - name: 6. Log successful deployment verification
+      debug:
+        msg: >
+          QuickBite deployment verified successfully!
+          Backend Health: {{ health_check.json.status }}
+          Frontend Status: HTTP {{ frontend_check.status }}
+          Database: Connected

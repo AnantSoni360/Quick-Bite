@@ -1,0 +1,97 @@
+---
+# ==============================================================================
+# Ansible Playbook: Automated Kubernetes Node Provisioning (kubeadm, kubelet, kubectl)
+# Target: Target Kubernetes Cluster Nodes
+# Fulfills ENSP461 Phase 5: Kubernetes Installation
+# ==============================================================================
+- name: Install and Initialize Kubernetes Cluster Node
+  hosts: quickbite_servers
+  become: yes
+  vars:
+    k8s_version: "1.30"
+
+  tasks:
+    - name: 1. Disable swap memory permanently (Required by Kubernetes)
+      command: swapoff -a
+      changed_when: false
+
+    - name: 2. Remove swap entry from /etc/fstab
+      replace:
+        path: /etc/fstab
+        regexp: '^([^#].*?\sswap\s+sw\s+.*)$'
+        replace: '# \1'
+
+    - name: 3. Load required kernel modules for container networking
+      modprobe:
+        name: "{{ item }}"
+        state: present
+      loop:
+        - overlay
+        - br_netfilter
+
+    - name: 4. Persist kernel modules across reboots
+      copy:
+        dest: /etc/modules-load.d/k8s.conf
+        content: |
+          overlay
+          br_netfilter
+        mode: '0644'
+
+    - name: 5. Apply sysctl parameters for Kubernetes networking
+      sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        state: present
+        reload: yes
+        sysctl_file: /etc/sysctl.d/k8s.conf
+      loop:
+        - { name: 'net.bridge.bridge-nf-call-iptables', value: '1' }
+        - { name: 'net.bridge.bridge-nf-call-ip6tables', value: '1' }
+        - { name: 'net.ipv4.ip_forward', value: '1' }
+
+    - name: 6. Download Kubernetes package signing key
+      apt_key:
+        url: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/Release.key"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: 7. Add Kubernetes APT repository
+      apt_repository:
+        repo: "deb https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/ /"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: 8. Install kubelet, kubeadm, and kubectl
+      apt:
+        name:
+          - kubelet
+          - kubeadm
+          - kubectl
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: 9. Hold Kubernetes packages to prevent accidental auto-upgrade
+      dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop:
+        - kubelet
+        - kubeadm
+        - kubectl
+      when: ansible_os_family == "Debian"
+
+    - name: 10. Enable kubelet systemd service
+      service:
+        name: kubelet
+        enabled: yes
+        state: started
+
+    - name: 11. Verify kubectl installation
+      command: kubectl version --client --output=yaml
+      register: kubectl_check
+      changed_when: false
+
+    - name: 12. Display Kubernetes client version
+      debug:
+        msg: "Kubernetes tools successfully installed."

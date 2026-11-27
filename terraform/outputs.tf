@@ -1,24 +1,29 @@
 output "network_id" {
-  description = "ID of the provisioned Docker bridge network"
-  value       = docker_network.quickbite_network.id
+  description = "The ID of the provisioned Docker network"
+  value       = module.network.network_id
+}
+
+output "network_name" {
+  description = "The name of the provisioned Docker network"
+  value       = module.network.network_name
+}
+
+output "mongodb_container_name" {
+  description = "Name of the MongoDB container"
+  value       = module.database.container_name
 }
 
 output "mongodb_volume_name" {
-  description = "Name of the persistent MongoDB volume"
-  value       = docker_volume.mongodb_storage.name
+  description = "Persistent volume associated with MongoDB"
+  value       = module.database.volume_name
 }
 
-output "backend_endpoint" {
-  description = "URL to access the QuickBite Backend API"
-  value       = "http://localhost:${var.backend_port}"
+output "backend_api_url" {
+  description = "Public URL for QuickBite REST API and telemetry endpoints"
+  value       = module.application.backend_api_url
 }
 
-output "frontend_endpoint" {
-  description = "URL to access the QuickBite Storefront"
-  value       = "http://localhost:${var.frontend_port}"
-}
-
-output "metrics_endpoint" {
-  description = "URL to scrape Prometheus application metrics"
-  value       = "http://localhost:${var.backend_port}/metrics"
+output "frontend_web_url" {
+  description = "Public URL for QuickBite Food Delivery Frontend web interface"
+  value       = module.application.frontend_url
 }

@@ -1,0 +1,78 @@
+---
+# ==============================================================================
+# Ansible Playbook: Operating System & Application Configuration Management
+# Target: Production Linux Infrastructure
+# Fulfills ENSP461 Phase 5: Configuration Management
+# ==============================================================================
+- name: Apply Configuration Management and System Hardening
+  hosts: quickbite_servers
+  become: yes
+  vars:
+    app_base_dir: "/opt/quickbite"
+    log_dir: "/var/log/quickbite"
+    backup_dir: "/opt/quickbite/backups"
+    max_open_files: 65536
+
+  tasks:
+    - name: 1. Set system hostname
+      hostname:
+        name: "quickbite-prod-node01"
+
+    - name: 2. Configure file descriptor limits (/etc/security/limits.conf)
+      pam_limits:
+        domain: "*"
+        limit_type: "{{ item.type }}"
+        limit_item: nofile
+        value: "{{ max_open_files }}"
+      loop:
+        - { type: 'soft' }
+        - { type: 'hard' }
+
+    - name: 3. Ensure application directories exist with proper permissions
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop:
+        - "{{ app_base_dir }}"
+        - "{{ log_dir }}"
+        - "{{ backup_dir }}"
+        - "{{ app_base_dir }}/config"
+        - "{{ app_base_dir }}/monitoring"
+
+    - name: 4. Configure system logrotate for QuickBite JSON logs
+      copy:
+        dest: /etc/logrotate.d/quickbite
+        content: |
+          {{ log_dir }}/*.log {
+              daily
+              missingok
+              rotate 14
+              compress
+              delaycompress
+              notifempty
+              create 0640 root root
+          }
+        mode: '0644'
+
+    - name: 5. Configure firewall rules for required ports
+      ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "22"    # SSH
+        - "80"    # HTTP
+        - "443"   # HTTPS
+        - "3000"  # QuickBite Frontend
+        - "5000"  # QuickBite Backend API
+        - "9090"  # Prometheus Metrics
+        - "3001"  # Grafana Dashboard
+      when: ansible_os_family == "Debian" and ansible_facts.services['ufw.service'] is defined
+      ignore_errors: yes
+
+    - name: 6. Display Configuration Status
+      debug:
+        msg: "System hardening, directories, limits, and firewall configured."

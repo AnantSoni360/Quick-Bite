@@ -7,28 +7,40 @@ pipeline {
         IMAGE_NAME_FRONTEND = 'quickbite-frontend'
         IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'latest'}"
         DOCKER_CREDS = credentials('dockerhub-credentials')
-        SONAR_SCANNER_HOME = tool 'SonarQubeScanner'
         GITOPS_REPO = 'https://github.com/quickbite-org/quickbite-gitops.git'
         GITOPS_CREDS = credentials('github-gitops-token')
+        SONAR_SCANNER_HOME = tool 'SonarQubeScanner'
+        SLACK_CHANNEL = '#quickbite-deployments'
+    }
+
+    triggers {
+        // Automatically trigger pipeline upon Git Push / Webhook event
+        githubPush()
+        pollSCM('H/5 * * * *')
     }
 
     options {
         timeout(time: 30, unit: 'MINUTES')
-        buildDiscarder(logRotator(numToKeepStr: '15'))
+        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '10'))
         disableConcurrentBuilds()
+        ansiColor('xterm')
     }
 
     stages {
         stage('1. Checkout Source Code') {
             steps {
-                echo 'Checking out source code from Git repository...'
+                echo 'Pulling latest commit from GitHub repository...'
                 checkout scm
+                script {
+                    echo "Branch: ${env.GIT_BRANCH}"
+                    echo "Commit SHA: ${env.GIT_COMMIT}"
+                }
             }
         }
 
         stage('2. Install Dependencies') {
             steps {
-                echo 'Installing Backend and Frontend dependencies...'
+                echo 'Installing Backend and Frontend dependencies in isolated workspace...'
                 dir('backend') {
                     sh 'npm ci'
                 }
@@ -38,20 +50,20 @@ pipeline {
             }
         }
 
-        stage('3. Code Linting & Static Checks') {
+        stage('3. Linting & Static Validation') {
             parallel {
-                stage('Backend Lint') {
+                stage('Backend Syntax Check') {
                     steps {
                         dir('backend') {
-                            echo 'Running backend syntax and style linting...'
+                            echo 'Verifying backend Node.js entry point and syntax...'
                             sh 'node -e "require(\'./src/server\'); process.exit(0);"'
                         }
                     }
                 }
-                stage('Frontend Lint & Build Check') {
+                stage('Frontend Vite Build Verification') {
                     steps {
                         dir('frontend') {
-                            echo 'Verifying frontend Vite compile...'
+                            echo 'Compiling frontend Vite assets...'
                             sh 'npm run build'
                         }
                     }
@@ -59,23 +71,24 @@ pipeline {
             }
         }
 
-        stage('4. Unit & API Integration Tests') {
+        stage('4. Automated Testing & Code Coverage') {
             steps {
                 dir('backend') {
-                    echo 'Running Jest Automated Tests and generating coverage report...'
+                    echo 'Executing Jest Automated Test Suite and generating coverage...'
                     sh 'npm test -- --coverage --runInBand'
                 }
             }
             post {
                 always {
                     junit testResults: '**/test-results.xml', allowEmptyResults: true
+                    publishCoverage adapters: [coberturaAdapter('backend/coverage/cobertura-coverage.xml')], allowThresholdValues: true
                 }
             }
         }
 
         stage('5. SonarQube Static Analysis') {
             steps {
-                echo 'Submitting code analysis to SonarQube server...'
+                echo 'Submitting source code to SonarQube scanner...'
                 withSonarQubeEnv('QuickBite-SonarQube') {
                     sh "${SONAR_SCANNER_HOME}/bin/sonar-scanner -Dproject.settings=sonar-project.properties"
                 }
@@ -85,15 +98,15 @@ pipeline {
         stage('6. SonarQube Quality Gate') {
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
-                    echo 'Evaluating SonarQube Quality Gate thresholds...'
+                    echo 'Waiting for SonarQube Quality Gate threshold results...'
                     waitForQualityGate abortPipeline: true
                 }
             }
         }
 
-        stage('7. Build Production Docker Images') {
+        stage('7. Production Container Packaging') {
             steps {
-                echo "Building Docker container images with tag: ${IMAGE_TAG}"
+                echo "Packaging multi-stage Docker container images with tag: ${IMAGE_TAG}"
                 sh """
                     docker build -t ${IMAGE_NAME_BACKEND}:${IMAGE_TAG} ./backend
                     docker build -t ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG} ./frontend
@@ -105,7 +118,7 @@ pipeline {
 
         stage('8. Trivy Security Vulnerability Scan') {
             steps {
-                echo 'Scanning container images with Trivy for CVEs and vulnerabilities...'
+                echo 'Running Trivy container security scan for HIGH and CRITICAL CVEs...'
                 sh """
                     trivy image --severity HIGH,CRITICAL --format table --exit-code 0 ${IMAGE_NAME_BACKEND}:${IMAGE_TAG}
                     trivy image --severity HIGH,CRITICAL --format table --exit-code 0 ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG}
@@ -115,7 +128,7 @@ pipeline {
 
         stage('9. Push Images to Registry') {
             steps {
-                echo 'Authenticating with container registry and pushing versioned images...'
+                echo 'Pushing verified images to secure Docker Hub registry...'
                 sh """
                     echo "\$DOCKER_CREDS_PSW" | docker login -u "\$DOCKER_CREDS_USR" --password-stdin ${DOCKER_REGISTRY}
                     docker push ${IMAGE_NAME_BACKEND}:${IMAGE_TAG}
@@ -126,9 +139,9 @@ pipeline {
             }
         }
 
-        stage('10. Update GitOps Deployment Manifest') {
+        stage('10. GitOps Deployment Sync (ArgoCD)') {
             steps {
-                echo 'Updating quickbite-gitops repository with new image tag for ArgoCD sync...'
+                echo "Updating GitOps manifest with promoted image tag: ${IMAGE_TAG}"
                 sh """
                     git clone ${GITOPS_REPO} gitops-tmp || true
                     if [ -d "gitops-tmp" ]; then
@@ -137,7 +150,7 @@ pipeline {
                         sed -i "s|image: .*${IMAGE_NAME_FRONTEND}:.*|image: ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG}|g" kubernetes/overlays/prod/frontend-patch.yaml
                         git config user.name "QuickBite CI Robot"
                         git config user.email "ci@quickbite.io"
-                        git commit -am "chore(cd): promote image ${IMAGE_TAG} to production" || true
+                        git commit -am "chore(cd): promote image ${IMAGE_TAG} to production cluster" || true
                         git push origin main || true
                         cd .. && rm -rf gitops-tmp
                     fi
@@ -148,10 +161,29 @@ pipeline {
 
     post {
         success {
-            echo "✅ QuickBite Pipeline completed successfully! Image ${IMAGE_TAG} promoted."
+            echo "✅ QuickBite CI/CD Pipeline #${BUILD_NUMBER} completed successfully!"
+            // Bonus: Slack / Email notifications
+            script {
+                try {
+                    slackSend channel: env.SLACK_CHANNEL,
+                              color: 'good',
+                              message: "🎉 QuickBite Pipeline #${env.BUILD_NUMBER} SUCCESS!\nCommit: ${env.GIT_COMMIT?.take(7)}\nPromoted Image: ${env.IMAGE_TAG}"
+                } catch (Exception e) {
+                    echo "Slack notification skipped (webhook not configured in local lab): ${e.message}"
+                }
+            }
         }
         failure {
-            echo "❌ Pipeline failed at one of the validation, testing or security quality gates."
+            echo "❌ QuickBite CI/CD Pipeline #${BUILD_NUMBER} failed quality gates or tests!"
+            script {
+                try {
+                    slackSend channel: env.SLACK_CHANNEL,
+                              color: 'danger',
+                              message: "🚨 QuickBite Pipeline #${env.BUILD_NUMBER} FAILED on ${env.STAGE_NAME}!"
+                } catch (Exception e) {
+                    echo "Slack notification skipped: ${e.message}"
+                }
+            }
         }
         always {
             cleanWs()

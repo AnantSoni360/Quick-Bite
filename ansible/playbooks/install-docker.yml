@@ -1,0 +1,76 @@
+---
+# ==============================================================================
+# Ansible Playbook: Automated Docker Engine & Compose Installation
+# Target: Ubuntu / Debian / RHEL Host Nodes
+# Fulfills ENSP461 Phase 5: Docker Installation
+# ==============================================================================
+- name: Install and Configure Docker Engine & Containerd
+  hosts: quickbite_servers
+  become: yes
+  vars:
+    docker_packages:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    target_user: "quickbite"
+
+  tasks:
+    - name: 1. Ensure prerequisite packages are installed
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: 2. Add Docker official GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: 3. Add Docker APT repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: 4. Install Docker CE packages
+      apt:
+        name: "{{ docker_packages }}"
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: 5. Ensure Docker service is started and enabled on boot
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: 6. Create quickbite operational group
+      group:
+        name: docker
+        state: present
+
+    - name: 7. Ensure unprivileged user exists and belongs to docker group
+      user:
+        name: "{{ target_user }}"
+        groups: docker
+        append: yes
+        state: present
+
+    - name: 8. Verify Docker installation
+      command: docker --version
+      register: docker_version_output
+      changed_when: false
+
+    - name: 9. Display Docker version
+      debug:
+        msg: "Docker successfully provisioned: {{ docker_version_output.stdout }}"
