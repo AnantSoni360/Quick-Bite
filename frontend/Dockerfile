@@ -1,0 +1,34 @@
+# ==========================================
+# STAGE 1: Build Frontend Assets
+# ==========================================
+FROM node:20-alpine AS builder
+
+WORKDIR /usr/src/app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+# ==========================================
+# STAGE 2: High Performance Nginx Production Server
+# ==========================================
+FROM nginx:alpine AS runner
+
+# Remove default nginx static assets
+RUN rm -rf /usr/share/nginx/html/*
+
+# Copy built distribution bundle from builder
+COPY --from=builder /usr/src/app/dist /usr/share/nginx/html
+
+# Copy optimized Nginx reverse proxy configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+# Healthcheck for container orchestration
+HEALTHCHECK --interval=20s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -qO- http://localhost:80/ || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]
