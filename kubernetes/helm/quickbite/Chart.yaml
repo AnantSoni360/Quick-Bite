@@ -1,0 +1,9 @@
+apiVersion: v2
+name: quickbite
+description: A production Helm chart for QuickBite Cloud-Native Food Ordering & Delivery Platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+maintainers:
+  - name: QuickBite DevOps Team
+    email: devops@quickbite.io
