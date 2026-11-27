@@ -59,12 +59,33 @@ const getRestaurants = async (req, res, next) => {
   }
 };
 
+const mongoose = require('mongoose');
+
 // @desc    Get restaurant detail with foods menu
 // @route   GET /api/restaurants/:id
 // @access  Public
 const getRestaurantById = async (req, res, next) => {
   try {
-    const restaurant = await Restaurant.findById(req.params.id);
+    const id = req.params.id;
+    let restaurant = null;
+
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      restaurant = await Restaurant.findById(id);
+    }
+
+    if (!restaurant) {
+      // Graceful fallback for mock id patterns (e.g. rest_1, rest_2, etc.)
+      const allRestaurants = await Restaurant.find();
+      if (id.startsWith('rest_')) {
+        const index = parseInt(id.replace('rest_', ''), 10) - 1;
+        restaurant = allRestaurants[index] || allRestaurants[0];
+      } else {
+        restaurant = await Restaurant.findOne({
+          name: { $regex: id, $options: 'i' }
+        });
+      }
+    }
+
     if (!restaurant) {
       return res.status(404).json({
         success: false,

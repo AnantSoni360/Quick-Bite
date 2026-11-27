@@ -110,21 +110,21 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
           </div>
 
           {/* Search bar */}
-          <div className="hidden md:flex flex-1 max-w-md">
+          <div className="hidden lg:flex flex-1 max-w-xs xl:max-w-sm">
             <form onSubmit={handleSearch} className="w-full relative">
               <input
                 type="text"
-                placeholder="Search for restaurants, biryani, burgers or pizza..."
+                placeholder="Search food or restaurant..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-100/80 hover:bg-slate-100 focus:bg-white text-xs font-medium rounded-full border border-transparent focus:border-brand-500 focus:outline-none transition shadow-inner"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-100/80 hover:bg-slate-100 focus:bg-white text-xs font-semibold rounded-full border border-transparent focus:border-brand-500 focus:outline-none transition shadow-inner"
               />
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             </form>
           </div>
 
           {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+          <nav className="hidden md:flex items-center gap-1 lg:gap-2 whitespace-nowrap flex-shrink-0">
             {navLinks.map((link) => {
               const isActive = location.pathname === link.path;
               return (
