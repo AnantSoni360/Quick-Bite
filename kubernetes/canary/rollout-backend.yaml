@@ -1,0 +1,101 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: quickbite-backend-rollout
+  namespace: quickbite
+  labels:
+    app: quickbite-backend-canary
+spec:
+  replicas: 4
+  strategy:
+    canary:
+      # Traffic routing using Ingress
+      canaryService: quickbite-backend-canary-svc
+      stableService: quickbite-backend-stable-svc
+      trafficRouting:
+        nginx:
+          stableIngress: quickbite-ingress
+      steps:
+        # Step 1: Route 10% traffic to new version and pause for analysis
+        - setWeight: 10
+        - pause: { duration: 2m }
+        # Step 2: Increase to 25% traffic
+        - setWeight: 25
+        - pause: { duration: 3m }
+        # Step 3: Increase to 50% traffic
+        - setWeight: 50
+        - pause: { duration: 2m }
+        # Step 4: Promote to 100% full production
+        - setWeight: 100
+      analysis:
+        templates:
+          - templateName: quickbite-http-success-rate
+        args:
+          - name: service-name
+            value: quickbite-backend-canary-svc
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: quickbite-backend
+  template:
+    metadata:
+      labels:
+        app: quickbite-backend
+    spec:
+      containers:
+        - name: backend
+          image: quickbite-backend:v1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: quickbite-config
+            - secretRef:
+                name: quickbite-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quickbite-backend-stable-svc
+  namespace: quickbite
+spec:
+  ports:
+    - port: 5000
+      targetPort: 5000
+      name: http
+  selector:
+    app: quickbite-backend
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quickbite-backend-canary-svc
+  namespace: quickbite
+spec:
+  ports:
+    - port: 5000
+      targetPort: 5000
+      name: http
+  selector:
+    app: quickbite-backend

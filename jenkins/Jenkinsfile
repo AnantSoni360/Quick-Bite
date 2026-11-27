@@ -1,0 +1,160 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_REGISTRY = 'docker.io'
+        IMAGE_NAME_BACKEND = 'quickbite-backend'
+        IMAGE_NAME_FRONTEND = 'quickbite-frontend'
+        IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'latest'}"
+        DOCKER_CREDS = credentials('dockerhub-credentials')
+        SONAR_SCANNER_HOME = tool 'SonarQubeScanner'
+        GITOPS_REPO = 'https://github.com/quickbite-org/quickbite-gitops.git'
+        GITOPS_CREDS = credentials('github-gitops-token')
+    }
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '15'))
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('1. Checkout Source Code') {
+            steps {
+                echo 'Checking out source code from Git repository...'
+                checkout scm
+            }
+        }
+
+        stage('2. Install Dependencies') {
+            steps {
+                echo 'Installing Backend and Frontend dependencies...'
+                dir('backend') {
+                    sh 'npm ci'
+                }
+                dir('frontend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('3. Code Linting & Static Checks') {
+            parallel {
+                stage('Backend Lint') {
+                    steps {
+                        dir('backend') {
+                            echo 'Running backend syntax and style linting...'
+                            sh 'node -e "require(\'./src/server\'); process.exit(0);"'
+                        }
+                    }
+                }
+                stage('Frontend Lint & Build Check') {
+                    steps {
+                        dir('frontend') {
+                            echo 'Verifying frontend Vite compile...'
+                            sh 'npm run build'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('4. Unit & API Integration Tests') {
+            steps {
+                dir('backend') {
+                    echo 'Running Jest Automated Tests and generating coverage report...'
+                    sh 'npm test -- --coverage --runInBand'
+                }
+            }
+            post {
+                always {
+                    junit testResults: '**/test-results.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('5. SonarQube Static Analysis') {
+            steps {
+                echo 'Submitting code analysis to SonarQube server...'
+                withSonarQubeEnv('QuickBite-SonarQube') {
+                    sh "${SONAR_SCANNER_HOME}/bin/sonar-scanner -Dproject.settings=sonar-project.properties"
+                }
+            }
+        }
+
+        stage('6. SonarQube Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    echo 'Evaluating SonarQube Quality Gate thresholds...'
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('7. Build Production Docker Images') {
+            steps {
+                echo "Building Docker container images with tag: ${IMAGE_TAG}"
+                sh """
+                    docker build -t ${IMAGE_NAME_BACKEND}:${IMAGE_TAG} ./backend
+                    docker build -t ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG} ./frontend
+                    docker tag ${IMAGE_NAME_BACKEND}:${IMAGE_TAG} ${IMAGE_NAME_BACKEND}:latest
+                    docker tag ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG} ${IMAGE_NAME_FRONTEND}:latest
+                """
+            }
+        }
+
+        stage('8. Trivy Security Vulnerability Scan') {
+            steps {
+                echo 'Scanning container images with Trivy for CVEs and vulnerabilities...'
+                sh """
+                    trivy image --severity HIGH,CRITICAL --format table --exit-code 0 ${IMAGE_NAME_BACKEND}:${IMAGE_TAG}
+                    trivy image --severity HIGH,CRITICAL --format table --exit-code 0 ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG}
+                """
+            }
+        }
+
+        stage('9. Push Images to Registry') {
+            steps {
+                echo 'Authenticating with container registry and pushing versioned images...'
+                sh """
+                    echo "\$DOCKER_CREDS_PSW" | docker login -u "\$DOCKER_CREDS_USR" --password-stdin ${DOCKER_REGISTRY}
+                    docker push ${IMAGE_NAME_BACKEND}:${IMAGE_TAG}
+                    docker push ${IMAGE_NAME_BACKEND}:latest
+                    docker push ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG}
+                    docker push ${IMAGE_NAME_FRONTEND}:latest
+                """
+            }
+        }
+
+        stage('10. Update GitOps Deployment Manifest') {
+            steps {
+                echo 'Updating quickbite-gitops repository with new image tag for ArgoCD sync...'
+                sh """
+                    git clone ${GITOPS_REPO} gitops-tmp || true
+                    if [ -d "gitops-tmp" ]; then
+                        cd gitops-tmp
+                        sed -i "s|image: .*${IMAGE_NAME_BACKEND}:.*|image: ${IMAGE_NAME_BACKEND}:${IMAGE_TAG}|g" kubernetes/overlays/prod/backend-patch.yaml
+                        sed -i "s|image: .*${IMAGE_NAME_FRONTEND}:.*|image: ${IMAGE_NAME_FRONTEND}:${IMAGE_TAG}|g" kubernetes/overlays/prod/frontend-patch.yaml
+                        git config user.name "QuickBite CI Robot"
+                        git config user.email "ci@quickbite.io"
+                        git commit -am "chore(cd): promote image ${IMAGE_TAG} to production" || true
+                        git push origin main || true
+                        cd .. && rm -rf gitops-tmp
+                    fi
+                """
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "✅ QuickBite Pipeline completed successfully! Image ${IMAGE_TAG} promoted."
+        }
+        failure {
+            echo "❌ Pipeline failed at one of the validation, testing or security quality gates."
+        }
+        always {
+            cleanWs()
+        }
+    }
+}

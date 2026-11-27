@@ -1,0 +1,57 @@
+groups:
+  - name: quickbite-alerts
+    rules:
+      # 1. API Error Rate Alert (> 5%)
+      - alert: HighHttpErrorRate
+        expr: (sum(rate(http_requests_total{status_code=~"5.."}[2m])) / sum(rate(http_requests_total[2m]))) * 100 > 5
+        for: 1m
+        labels:
+          severity: critical
+          service: quickbite-backend
+        annotations:
+          summary: "QuickBite Backend HTTP error rate exceeds 5%"
+          description: "Over 5% of all client requests returned 5xx server errors over the last 2 minutes."
+
+      # 2. High Latency Alert (> 1.5s p95)
+      - alert: HighApiResponseTime
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[2m])) by (le)) > 1.5
+        for: 2m
+        labels:
+          severity: warning
+          service: quickbite-backend
+        annotations:
+          summary: "QuickBite API response latency p95 is above 1.5 seconds"
+          description: "95th percentile API response time is degraded."
+
+      # 3. Backend Instance Down
+      - alert: QuickBiteBackendDown
+        expr: up{job="quickbite-backend"} == 0
+        for: 30s
+        labels:
+          severity: page
+          service: quickbite-backend
+        annotations:
+          summary: "QuickBite Backend Service Instance is Down"
+          description: "Prometheus cannot scrape QuickBite /metrics endpoint."
+
+      # 4. Database Connection Lost
+      - alert: DatabaseDisconnected
+        expr: database_connection_status == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: mongodb
+        annotations:
+          summary: "MongoDB Connection Lost"
+          description: "QuickBite backend reported database readiness probe failure."
+
+      # 5. High Order Failures
+      - alert: HighOrderFailureRate
+        expr: rate(order_failures_total[2m]) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+          service: quickbite-orders
+        annotations:
+          summary: "Detected order processing failures"
+          description: "Customer orders are failing due to payment or validation bottlenecks."

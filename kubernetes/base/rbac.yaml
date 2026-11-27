@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quickbite-service-account
+  namespace: quickbite
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quickbite-app-role
+  namespace: quickbite
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "watch", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quickbite-app-rolebinding
+  namespace: quickbite
+subjects:
+  - kind: ServiceAccount
+    name: quickbite-service-account
+    namespace: quickbite
+roleRef:
+  kind: Role
+  name: quickbite-app-role
+  apiGroup: rbac.authorization.k8s.io

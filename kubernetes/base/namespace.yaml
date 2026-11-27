@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quickbite
+  labels:
+    app.kubernetes.io/name: quickbite
+    app.kubernetes.io/part-of: quickbite-platform
