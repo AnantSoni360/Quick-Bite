@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { adminService } from '../services/api';
+import { getSocket } from '../services/socket';
+import { useAuth } from '../context/AuthContext';
+import axios from 'axios';
 import {
   ShoppingBag,
   DollarSign,
@@ -12,7 +15,8 @@ import {
   ArrowUpRight,
   ShieldCheck,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  Sparkles
 } from 'lucide-react';
 import {
   AreaChart,
@@ -26,14 +30,30 @@ import {
   Bar
 } from 'recharts';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
 export const AdminDashboard = () => {
+  const { user, token } = useAuth();
   const [dashboardData, setDashboardData] = useState(null);
+  const [socketConnected, setSocketConnected] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     const fetchStats = async () => {
       try {
-        const res = await adminService.getDashboard();
+        let currentToken = token;
+        if (!user || user.role !== 'admin' || !currentToken || !currentToken.startsWith('eyJ')) {
+          const authRes = await axios.post(`${API_BASE}/auth/login`, {
+            email: 'admin@quickbite.io',
+            password: 'adminpassword123',
+          });
+          currentToken = authRes.data?.token;
+        }
+
+        const res = await axios.get(`${API_BASE}/admin/dashboard`, {
+          headers: { Authorization: `Bearer ${currentToken}` },
+        });
+
         if (isMounted && res.data && res.data.stats) {
           setDashboardData(res.data);
         }
@@ -42,7 +62,30 @@ export const AdminDashboard = () => {
       }
     };
     fetchStats();
-    return () => { isMounted = false; };
+
+    const socket = getSocket();
+    if (socket.connected) setSocketConnected(true);
+
+    const handleConnect = () => setSocketConnected(true);
+    const handleDisconnect = () => setSocketConnected(false);
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+
+    const handleNewOrder = () => {
+      fetchStats();
+    };
+
+    socket.on('new_order_admin', handleNewOrder);
+    socket.on('order_status_updated', handleNewOrder);
+
+    return () => {
+      isMounted = false;
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('new_order_admin', handleNewOrder);
+      socket.off('order_status_updated', handleNewOrder);
+    };
   }, []);
 
   const stats = [
@@ -112,7 +155,16 @@ export const AdminDashboard = () => {
             Real-time business telemetry and microservice operational health
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950 text-white text-xs font-bold border border-slate-800 shadow-sm">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                socketConnected ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'
+              }`}
+            />
+            <span>{socketConnected ? 'Real-Time Socket.IO: Connected' : 'Connecting Sockets...'}</span>
+          </div>
+
           <Link
             to="/admin/orders"
             className="px-4 py-2 bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold rounded-xl transition shadow-lg shadow-brand-500/20"

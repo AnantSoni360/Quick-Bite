@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export const AdminLayout = () => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, loginWithPersona } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -148,10 +148,25 @@ export const AdminLayout = () => {
               QuickBite Cluster Environment: <span className="text-white font-bold">Local-Dev</span>
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {user?.role !== 'admin' ? (
+              <button
+                onClick={() => loginWithPersona('admin')}
+                className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-purple-500/25 cursor-pointer"
+                title="Switch active session to QuickBite Lead Admin"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>Switch to Lead Admin</span>
+              </button>
+            ) : (
+              <span className="px-2.5 py-1 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/30 text-[11px] font-black flex items-center gap-1">
+                <Shield className="w-3 h-3" /> Lead SRE Session
+              </span>
+            )}
+
             <div className="flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-xl border border-slate-700/60">
               <div className="w-6 h-6 rounded-full bg-brand-500 text-white flex items-center justify-center text-[11px] font-bold">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'A'}
+                {user?.avatar || (user?.name ? user.name.charAt(0).toUpperCase() : 'A')}
               </div>
               <span className="text-xs font-semibold text-white truncate max-w-[120px]">
                 {user?.name || 'Admin User'}
