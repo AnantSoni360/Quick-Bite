@@ -22,7 +22,8 @@ import {
   Clock,
   Radio,
   Sliders,
-  Check
+  Check,
+  KeyRound
 } from 'lucide-react';
 import {
   LineChart,
@@ -167,7 +168,7 @@ export const AdminSystem = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 mt-6 pt-6 border-t border-slate-800/80 overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-2 mt-6 pt-6 border-t border-slate-800/80">
           <button
             onClick={() => setActiveTab('monitoring')}
             className={`px-4 py-2 rounded-xl text-xs font-black transition flex items-center gap-2 flex-shrink-0 ${
