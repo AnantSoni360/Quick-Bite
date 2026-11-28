@@ -23,7 +23,7 @@ import axios from 'axios';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export const AdminOrders = () => {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
@@ -133,7 +133,7 @@ export const AdminOrders = () => {
 
   useEffect(() => {
     fetchAdminOrders();
-  }, []);
+  }, [user?.role, token]);
 
   // 2. Real-Time Socket.IO event listener for Admin Console
   useEffect(() => {
