@@ -156,7 +156,7 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
             {/* CAP Theorem AP Architecture Status Pill */}
             <button
               onClick={() => setIsCapModalOpen(true)}
-              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition group shadow-xs"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] sm:text-xs font-black transition group shadow-xs flex-shrink-0 cursor-pointer"
               title="Click to view CAP Theorem AP Architecture details"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

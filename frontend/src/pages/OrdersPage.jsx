@@ -3,6 +3,7 @@ import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { getSocket, joinOrderRoom, emitStatusStep } from '../services/socket';
+import { CapArchitectureModal } from '../components/common/CapArchitectureModal';
 import axios from 'axios';
 import {
   Clock,
@@ -37,6 +38,7 @@ export const OrdersPage = () => {
   const [loading, setLoading] = useState(true);
   const [socketConnected, setSocketConnected] = useState(false);
   const [steppingLoading, setSteppingLoading] = useState(false);
+  const [isCapModalOpen, setIsCapModalOpen] = useState(false);
 
   const statuses = ['Order Placed', 'Confirmed', 'Preparing', 'Out for Delivery', 'Delivered'];
 
@@ -336,8 +338,17 @@ export const OrdersPage = () => {
           </p>
         </div>
 
-        {/* Real-time WebSocket connection status badge */}
-        <div className="flex items-center gap-2">
+        {/* Real-time WebSocket connection status badge & CAP Model Pill */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsCapModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition cursor-pointer shadow-xs"
+            title="Click to view Brewer's CAP Theorem (AP Model) analysis"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>CAP: AP Architecture</span>
+          </button>
+
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold border border-slate-800 shadow-sm">
             <span
               className={`w-2.5 h-2.5 rounded-full ${
@@ -629,6 +640,9 @@ export const OrdersPage = () => {
           </div>
         </div>
       )}
+
+      {/* CAP Theorem AP Architecture Modal */}
+      <CapArchitectureModal isOpen={isCapModalOpen} onClose={() => setIsCapModalOpen(false)} />
     </div>
   );
 };
