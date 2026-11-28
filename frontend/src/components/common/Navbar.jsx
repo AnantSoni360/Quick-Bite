@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { CapArchitectureModal } from './CapArchitectureModal';
 import {
   MapPin,
   Search,
@@ -15,14 +16,16 @@ import {
   Clock,
   Sparkles,
   Flame,
-  LayoutDashboard
+  LayoutDashboard,
+  Network
 } from 'lucide-react';
 
 export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, loginWithPersona } = useAuth();
   const { totalItemCount, setIsCartOpen } = useCart();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isCapModalOpen, setIsCapModalOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState('Gurugram, Sector 48');
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -150,6 +153,16 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
 
           {/* Right Action Buttons */}
           <div className="flex items-center gap-3">
+            {/* CAP Theorem AP Architecture Status Pill */}
+            <button
+              onClick={() => setIsCapModalOpen(true)}
+              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black transition group shadow-xs"
+              title="Click to view CAP Theorem AP Architecture details"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>CAP: AP Mode</span>
+            </button>
+
             {/* Cart Trigger */}
             <button
               onClick={() => setIsCartOpen(true)}
@@ -172,7 +185,7 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
                   className="flex items-center gap-2 p-1.5 pl-2.5 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 transition"
                 >
                   <div className="w-7 h-7 rounded-full bg-slate-800 text-white flex items-center justify-center text-xs font-bold">
-                    {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                    {user.avatar || (user.name ? user.name.charAt(0).toUpperCase() : 'U')}
                   </div>
                   <span className="text-xs font-semibold text-slate-800 max-w-[90px] truncate hidden sm:inline">
                     {user.name}
@@ -181,15 +194,40 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
                 </button>
 
                 {isUserMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50">
+                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-3xl shadow-2xl border border-slate-100 py-2.5 z-50 animate-in fade-in zoom-in-95 duration-150">
                     <div className="px-4 py-2 border-b border-slate-100">
                       <p className="text-xs font-bold text-slate-900 truncate">{user.name}</p>
                       <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
-                      {isAdmin && (
-                        <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-extrabold text-[10px]">
-                          <Shield className="w-3 h-3" /> Admin Staff
-                        </span>
-                      )}
+                      <span className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 font-extrabold text-[10px]">
+                        {user.dietary || (isAdmin ? 'Admin Staff' : 'Customer Account')}
+                      </span>
+                    </div>
+
+                    {/* Quick Account Switcher for Viva Demo */}
+                    <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 my-1">
+                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1.5">
+                        Quick Account Switch:
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          onClick={() => {
+                            loginWithPersona(user?.email === 'priya@quickbite.io' ? 'userA' : 'userB');
+                            setIsUserMenuOpen(false);
+                          }}
+                          className="p-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-black text-slate-700 hover:text-brand-600 hover:border-brand-300 transition text-center shadow-xs"
+                        >
+                          {user?.email === 'priya@quickbite.io' ? '👨‍💼 User A (Anurag)' : '👩‍💻 User B (Priya)'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            loginWithPersona('admin');
+                            setIsUserMenuOpen(false);
+                          }}
+                          className="p-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-black text-purple-700 hover:border-purple-300 transition text-center shadow-xs"
+                        >
+                          🛡️ Lead Admin
+                        </button>
+                      </div>
                     </div>
 
                     {isAdmin && (
@@ -292,6 +330,9 @@ export const Navbar = ({ onOpenAuthModal, offersEnabled = true }) => {
           </div>
         )}
       </div>
+
+      {/* CAP Theorem AP Architecture Modal */}
+      <CapArchitectureModal isOpen={isCapModalOpen} onClose={() => setIsCapModalOpen(false)} />
     </header>
   );
 };

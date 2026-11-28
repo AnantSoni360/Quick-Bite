@@ -29,14 +29,11 @@ const seedDatabase = async () => {
     logger.info('Existing collections cleared. Seeding fresh data...');
 
     // 1. Seed Users (Admin + Customers)
-    const salt = await bcrypt.genSalt(10);
-    const adminHashed = await bcrypt.hash('adminpassword123', salt);
-    const custHashed = await bcrypt.hash('customerpassword123', salt);
-
+    // Note: User.pre('save') hook in Mongoose handles single-pass bcrypt hashing automatically
     const adminUser = await User.create({
       name: 'QuickBite Lead Admin',
       email: 'admin@quickbite.io',
-      password: adminHashed,
+      password: 'adminpassword123',
       role: 'admin',
       phone: '+91 90000 00001',
       status: 'Active',
@@ -45,7 +42,7 @@ const seedDatabase = async () => {
     const customerUser = await User.create({
       name: 'Anurag Pandey',
       email: 'anurag@quickbite.io',
-      password: custHashed,
+      password: 'customerpassword123',
       role: 'customer',
       phone: '+91 98765 43210',
       status: 'Active',
@@ -61,7 +58,26 @@ const seedDatabase = async () => {
       ],
     });
 
-    logger.info(`Users seeded: Admin [${adminUser.email}], Customer [${customerUser.email}]`);
+    const customerUser2 = await User.create({
+      name: 'Priya Sharma',
+      email: 'priya@quickbite.io',
+      password: 'customerpassword123',
+      role: 'customer',
+      phone: '+91 98111 22334',
+      status: 'Active',
+      addresses: [
+        {
+          street: 'Apt 1204, Tower 3, DLF Cyber City',
+          area: 'DLF Phase 2, Sector 24',
+          city: 'Gurugram',
+          pincode: '122002',
+          landmark: 'Opposite Cyber Hub Gateway',
+          isDefault: true,
+        },
+      ],
+    });
+
+    logger.info(`Users seeded: Admin [${adminUser.email}], User A [${customerUser.email}], User B [${customerUser2.email}]`);
 
     // 2. Seed Categories
     const categories = await Category.insertMany([
@@ -347,6 +363,40 @@ const seedDatabase = async () => {
         statusHistory: [
           { status: 'Order Placed', timestamp: new Date(Date.now() - 86400000), note: 'Placed' },
           { status: 'Delivered', timestamp: new Date(Date.now() - 86400000 + 1800000), note: 'Delivered by rider' },
+        ],
+      },
+      {
+        orderNumber: 'QB-993411',
+        customer: customerUser2._id,
+        customerName: customerUser2.name,
+        customerEmail: customerUser2.email,
+        customerPhone: customerUser2.phone,
+        restaurant: r4._id,
+        restaurantName: r4.name,
+        items: [
+          {
+            food: foods[4]._id,
+            name: foods[4].name,
+            price: foods[4].price,
+            quantity: 1,
+            instructions: 'Less butter, extra spicy, onions on side',
+          },
+        ],
+        deliveryAddress: customerUser2.addresses[0],
+        subtotal: 320,
+        deliveryCharge: 40,
+        tax: 16,
+        discount: 50,
+        couponCode: 'WELCOME50',
+        grandTotal: 326,
+        paymentMethod: 'online_mock',
+        paymentStatus: 'completed',
+        status: 'Out for Delivery',
+        statusHistory: [
+          { status: 'Order Placed', timestamp: new Date(Date.now() - 1000 * 60 * 25), note: 'Order placed by Priya' },
+          { status: 'Confirmed', timestamp: new Date(Date.now() - 1000 * 60 * 22), note: 'Restaurant confirmed' },
+          { status: 'Preparing', timestamp: new Date(Date.now() - 1000 * 60 * 15), note: 'Cooking in tandoor' },
+          { status: 'Out for Delivery', timestamp: new Date(Date.now() - 1000 * 60 * 5), note: 'Delivery partner on the way' },
         ],
       },
     ]);

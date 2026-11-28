@@ -1,18 +1,31 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Phone, MapPin, Shield, LogOut, Check, ShoppingBag, Sparkles } from 'lucide-react';
+import { User, Mail, Phone, MapPin, Shield, LogOut, Check, ShoppingBag, Sparkles, RefreshCw } from 'lucide-react';
 
 export const ProfilePage = () => {
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, loginWithPersona, activePersonaKey, USER_PERSONAS } = useAuth();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     name: user?.name || 'Anurag Pandey',
     email: user?.email || 'anurag@quickbite.io',
     phone: user?.phone || '+91 98765 43210',
-    address: 'Flat 402, Tower B, Palm Grove Heights, Sector 65, Gurugram, Haryana - 122018',
+    address: user?.address || 'Flat 402, Tower B, Palm Grove Heights, Sector 65, Gurugram (122018)',
+    dietary: user?.dietary || 'Non-Vegetarian',
   });
+
+  useEffect(() => {
+    if (user) {
+      setFormData({
+        name: user.name || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        address: user.address || (user.email === 'priya@quickbite.io' ? USER_PERSONAS.userB.address : USER_PERSONAS.userA.address),
+        dietary: user.dietary || (user.email === 'priya@quickbite.io' ? '100% Pure Veg' : 'Non-Vegetarian'),
+      });
+    }
+  }, [user]);
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -29,9 +42,38 @@ export const ProfilePage = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <div>
-        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Customer Profile</h1>
-        <p className="text-xs text-slate-500 mt-1">Manage personal contact, default address and account preferences</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">Customer Profile</h1>
+          <p className="text-xs text-slate-500 mt-1">Manage personal contact, default address and account preferences</p>
+        </div>
+
+        {/* Quick Persona Switcher */}
+        <div className="flex items-center gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-xs">
+          <span className="text-[10px] font-black text-slate-400 uppercase px-2">Account:</span>
+          <button
+            type="button"
+            onClick={() => loginWithPersona('userA')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+              user?.email !== 'priya@quickbite.io' && !isAdmin
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            👨‍💼 User A
+          </button>
+          <button
+            type="button"
+            onClick={() => loginWithPersona('userB')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black transition ${
+              user?.email === 'priya@quickbite.io'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            👩‍💻 User B
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

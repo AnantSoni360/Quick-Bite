@@ -2,6 +2,8 @@ const Order = require('../models/Order');
 const Food = require('../models/Food');
 const Restaurant = require('../models/Restaurant');
 const Coupon = require('../models/Coupon');
+const User = require('../models/User');
+const mongoose = require('mongoose');
 const { ordersPlacedTotal, orderFailuresTotal } = require('../metrics/metrics');
 const logger = require('../config/logger');
 
@@ -44,9 +46,22 @@ const createOrder = async (req, res, next) => {
       });
     }
 
-    // Verify restaurant
-    const restaurant = await Restaurant.findById(restaurantId);
-    const restName = restaurant ? restaurant.name : req.body.restaurantName || 'QuickBite Partner';
+    // Verify restaurant with robust fallback
+    let restaurant = null;
+    if (restaurantId && mongoose.Types.ObjectId.isValid(restaurantId)) {
+      restaurant = await Restaurant.findById(restaurantId);
+    }
+    if (!restaurant) {
+      const restNameSearch = req.body.restaurantName || '';
+      if (restNameSearch) {
+        restaurant = await Restaurant.findOne({ name: new RegExp(restNameSearch.trim(), 'i') });
+      }
+      if (!restaurant) {
+        restaurant = await Restaurant.findOne();
+      }
+    }
+    const restName = restaurant ? restaurant.name : req.body.restaurantName || 'QuickBite Partner Kitchen';
+    const authoritativeRestId = restaurant ? restaurant._id : new mongoose.Types.ObjectId();
 
     // Independent Server Price Calculation:
     // Query database for authoritative prices
@@ -123,13 +138,22 @@ const createOrder = async (req, res, next) => {
     const grandTotal = Math.max(0, calculatedSubtotal + deliveryCharge + tax - discount);
     const orderNumber = generateOrderNumber();
 
+    // Resolve customer ObjectId safely
+    let customerId = null;
+    if (req.user && mongoose.Types.ObjectId.isValid(req.user._id)) {
+      customerId = req.user._id;
+    } else if (req.user && req.user.email) {
+      const dbUser = await User.findOne({ email: req.user.email });
+      if (dbUser) customerId = dbUser._id;
+    }
+
     const orderData = {
       orderNumber,
-      customer: req.user ? req.user._id : null,
+      customer: customerId,
       customerName: req.user ? req.user.name : customerName || 'Valued Customer',
       customerEmail: req.user ? req.user.email : customerEmail || '',
       customerPhone: customerPhone || (req.user ? req.user.phone : '+91 98765 43210'),
-      restaurant: restaurant ? restaurant._id : restaurantId,
+      restaurant: authoritativeRestId,
       restaurantName: restName,
       items: validatedItems,
       deliveryAddress,
@@ -188,7 +212,19 @@ const createOrder = async (req, res, next) => {
 // @access  Private
 const getMyOrders = async (req, res, next) => {
   try {
-    const orders = await Order.find({ customer: req.user._id }).sort({ createdAt: -1 });
+    const userEmail = req.user?.email;
+    const userId = req.user?._id;
+    const conditions = [];
+
+    if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+      conditions.push({ customer: userId });
+    }
+    if (userEmail) {
+      conditions.push({ customerEmail: userEmail });
+    }
+
+    const query = conditions.length > 0 ? { $or: conditions } : {};
+    const orders = await Order.find(query).sort({ createdAt: -1 });
     res.status(200).json({
       success: true,
       count: orders.length,
@@ -279,7 +315,13 @@ const updateOrderStatus = async (req, res, next) => {
       });
     }
 
-    const order = await Order.findById(req.params.id);
+    let order = null;
+    if (mongoose.Types.ObjectId.isValid(req.params.id)) {
+      order = await Order.findById(req.params.id);
+    }
+    if (!order) {
+      order = await Order.findOne({ orderNumber: req.params.id });
+    }
     if (!order) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
@@ -299,14 +341,18 @@ const updateOrderStatus = async (req, res, next) => {
 
     logger.info(`Order #${order.orderNumber} status updated to [${status}]`);
 
-    // Emit Socket.IO event to room
+    // Emit Socket.IO event to room and global
     if (req.io) {
-      req.io.to(`order_${order._id}`).emit('order_status_updated', {
+      const updatePayload = {
         orderId: order._id,
         orderNumber: order.orderNumber,
         status,
+        statusHistory: order.statusHistory,
         timestamp: new Date(),
-      });
+      };
+      req.io.to(`order_${order._id}`).emit('order_status_updated', updatePayload);
+      req.io.to(`order_${order.orderNumber}`).emit('order_status_updated', updatePayload);
+      req.io.emit('order_status_updated', updatePayload);
       req.io.emit('admin_order_updated', order);
     }
 

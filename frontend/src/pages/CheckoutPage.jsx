@@ -79,6 +79,18 @@ export const CheckoutPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Sync address & phone when active persona/user changes
+  useEffect(() => {
+    if (user?.phone) setPhone(user.phone);
+    if (user?.email === 'priya@quickbite.io') {
+      setSelectedPreset('work');
+      setDeliveryAddress(addressPresets[1]);
+    } else {
+      setSelectedPreset('home');
+      setDeliveryAddress(addressPresets[0]);
+    }
+  }, [user?.email]);
+
   const tipOptions = [
     { label: '₹20', value: 20 },
     { label: '₹30', value: 30 },
@@ -134,7 +146,9 @@ export const CheckoutPage = () => {
         instructions: i.instructions || '',
       })),
       deliveryAddress,
-      customerPhone: phone,
+      customerName: user?.name || 'Anurag Pandey',
+      customerEmail: user?.email || 'anurag@quickbite.io',
+      customerPhone: phone || user?.phone || '+91 98765 43210',
       paymentMethod,
       tip,
       deliveryInstructions,

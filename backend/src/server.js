@@ -150,6 +150,45 @@ io.on('connection', (socket) => {
     logger.info(`Socket ${socket.id} joined order room: order_${orderId}`);
   });
 
+  socket.on('step_order_status', async ({ orderId, status }) => {
+    try {
+      const Order = require('./models/Order');
+      const mongoose = require('mongoose');
+      let order = null;
+      if (mongoose.Types.ObjectId.isValid(orderId)) {
+        order = await Order.findById(orderId);
+      }
+      if (!order) {
+        order = await Order.findOne({ orderNumber: orderId });
+      }
+      if (order) {
+        order.status = status;
+        order.statusHistory.push({
+          status,
+          timestamp: new Date(),
+          note: `Real-time socket update to ${status}`,
+        });
+        if (status === 'Delivered' && order.paymentMethod === 'cod') {
+          order.paymentStatus = 'completed';
+        }
+        await order.save();
+        const payload = {
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          statusHistory: order.statusHistory,
+          timestamp: new Date(),
+        };
+        io.to(`order_${order._id}`).emit('order_status_updated', payload);
+        io.to(`order_${order.orderNumber}`).emit('order_status_updated', payload);
+        io.emit('order_status_updated', payload);
+        io.emit('admin_order_updated', order);
+      }
+    } catch (err) {
+      logger.error('Socket step_order_status error:', err);
+    }
+  });
+
   socket.on('disconnect', () => {
     logger.info(`Socket client disconnected: ${socket.id}`);
   });

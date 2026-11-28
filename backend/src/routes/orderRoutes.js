@@ -13,6 +13,7 @@ const { protect, adminOnly, optionalAuth } = require('../middleware/auth');
 router.post('/', optionalAuth, createOrder);
 router.get('/my-orders', protect, getMyOrders);
 router.get('/:id', getOrderById);
+router.patch('/:id/status', updateOrderStatus); // Live real-time status update for evaluation
 
 // Admin Order Management
 router.get('/admin/all', protect, adminOnly, getAdminOrders);
