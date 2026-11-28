@@ -55,6 +55,40 @@ QuickBite is an end-to-end food ordering and delivery platform (inspired by Swig
 
 ---
 
+## 📸 Visual Showcase & Implementation Proof
+
+### 1. 🍽️ Customer Storefront & Ordering Workflow
+| Restaurant Discovery & Hero Banner | Restaurant Menu & Customization | Cart Drawer & Bill Breakdown |
+| :---: | :---: | :---: |
+| <img src="ss/01_customer_home.png" width="280" /> | <img src="ss/02_restaurant_menu.png" width="280" /> | <img src="ss/04_cart_bill_breakdown.png" width="280" /> |
+
+### 2. ⚡ Real-Time Multi-Tenant Isolation & Brewer's CAP AP Mode
+| User A (Anurag) Order Tracker | User B (Priya) Order Tracker | Brewer's CAP AP Mode Architecture |
+| :---: | :---: | :---: |
+| <img src="ss/05_user_a_orders.png" width="280" /> | <img src="ss/06_user_b_orders.png" width="280" /> | <img src="ss/07_cap_ap_modal.png" width="280" /> |
+
+### 3. 🛡️ Admin Operations & Order Dispatcher
+| Operations Dashboard | Real-Time Order Dispatcher | Restaurant & Catalog Management |
+| :---: | :---: | :---: |
+| <img src="ss/08_admin_dashboard.png" width="280" /> | <img src="ss/09_admin_dispatcher.png" width="280" /> | <img src="ss/10_admin_catalog.png" width="280" /> |
+
+### 4. 📊 Unit 4 SRE Observability & DevSecOps Center
+| SRE Telemetry & Live Gauges | Centralized Winston JSON Logs | DevSecOps Security & JWT Audit |
+| :---: | :---: | :---: |
+| <img src="ss/11_unit4_sre_telemetry.png" width="280" /> | <img src="ss/12_centralized_logs.png" width="280" /> | <img src="ss/13_security_devsecops.png" width="280" /> |
+
+### 5. 🚀 CI/CD Pipeline & GitHub Actions Automation
+| 7-Stage DevOps Pipeline Visualizer | GitHub Actions Automated Workflow Runs | Raw Prometheus OpenMetrics (`/metrics`) |
+| :---: | :---: | :---: |
+| <img src="ss/15_cicd_pipeline_flowchart.png" width="280" /> | <img src="ss/16_github_actions_runs.png" width="280" /> | <img src="ss/14_prometheus_raw_metrics.png" width="280" /> |
+
+### 6. 🐳 Docker Desktop Production Stack & E2E Test Suite
+| Docker Desktop Multi-Container Stack | Real-Time Container Engine Logs | Jest Automated E2E Test Suite (28/28 Pass) |
+| :---: | :---: | :---: |
+| <img src="ss/17_docker_desktop_stack.png" width="280" /> | <img src="ss/18_docker_desktop_logs.png" width="280" /> | <img src="ss/19_jest_tests_passing.png" width="280" /> |
+
+---
+
 ## 🎨 Design System & Color Palette
 
 * **Primary Brand Orange:** `#FF5200` (QuickBite Signature)
